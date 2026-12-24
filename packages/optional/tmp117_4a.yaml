@@ -1,0 +1,9 @@
+# Loaded when has_tmp117_4a is "true".
+sensor:
+  - platform: tmp117
+    id: skyfandc_tmp117_4a
+    name: "${fan_name} TMP117 0x4A"
+    address: 0x4A
+    update_interval: ${tmp117_update_interval}
+    accuracy_decimals: 2
+    entity_category: diagnostic

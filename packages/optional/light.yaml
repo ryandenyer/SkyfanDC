@@ -1,0 +1,4 @@
+# Loaded when has_light is "true".
+packages:
+  light: !include ../tuya_light.yaml
+  power_light: !include ../sensor_power_light.yaml

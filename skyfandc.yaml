@@ -1,3 +1,14 @@
+# SkyFan DC package. Other settings and their defaults are in defaults.yaml.
+
+# Optional hardware. Set these to "true" in your device file if connected.
+# They are here, not in defaults.yaml, because they decide which files load.
+substitutions:
+  has_light: "false"
+  has_tmp117_48: "false"
+  has_tmp117_49: "false"
+  has_tmp117_4a: "false"
+  has_tmp117_4b: "false"
+
 packages:
   defaults: !include defaults.yaml
 
@@ -5,12 +16,12 @@ packages:
   mode: !include packages/mode_select.yaml
   timer: !include packages/timer_select.yaml
 
-  light: !include packages/tuya_light.yaml
-
   power_fan: !include packages/sensor_power_fan.yaml
-  power_light: !include packages/sensor_power_light.yaml
-
   ntc: !include packages/sensor_ntc.yaml
-  tmp117: !include packages/sensor_tmp117.yaml
-
   rssi: !include packages/sensor_rssi.yaml
+
+  light: !include packages/optional/${ 'light' if has_light | string | lower == 'true' else 'none' }.yaml
+  tmp117_48: !include packages/optional/${ 'tmp117_48' if has_tmp117_48 | string | lower == 'true' else 'none' }.yaml
+  tmp117_49: !include packages/optional/${ 'tmp117_49' if has_tmp117_49 | string | lower == 'true' else 'none' }.yaml
+  tmp117_4a: !include packages/optional/${ 'tmp117_4a' if has_tmp117_4a | string | lower == 'true' else 'none' }.yaml
+  tmp117_4b: !include packages/optional/${ 'tmp117_4b' if has_tmp117_4b | string | lower == 'true' else 'none' }.yaml

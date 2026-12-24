@@ -20,6 +20,7 @@ Each fan needs only a short configuration file. Everything else is pulled from t
    substitutions:
      fan_name: SkyFan DC
      fan_model: "SKY1203"  # change to your fan model
+     has_light: "false"    # "true" if the fan has a light
 
    packages:
      skyfandc: github://ryandenyer/SkyfanDC/skyfandc.yaml@main
@@ -58,6 +59,8 @@ For more than one fan, use a separate file for each, with a different `name`, `f
 
 ## Entities
 
+Parts that are not connected are left out completely; see [Optional hardware](#optional-hardware).
+
 Names start with `fan_name`, except the two light entities, which start with `light_name`.
 
 | Entity | Type | Enabled by default | Notes |
@@ -65,11 +68,11 @@ Names start with `fan_name`, except the two light entities, which start with `li
 | *fan_name* | Fan | Yes | On/off, 5 speeds, direction |
 | *fan_name* Mode | Select | Yes | Normal, Eco, Sleep |
 | *fan_name* Timer | Select | Yes | Off, or 1 to 12 hours |
-| *light_name* | Light | No | On/off and brightness. See [Light](#light) |
+| *light_name* | Light | Yes | Only with `has_light`. On/off and brightness |
 | *fan_name* Power | Sensor | No | Estimate, in watts |
-| *light_name* Power | Sensor | No | Estimate, in watts |
+| *light_name* Power | Sensor | No | Only with `has_light`. Estimate, in watts |
 | *fan_name* Temperature | Sensor | No | NTC sensor on the module, updated every 30 s |
-| *fan_name* TMP117 0x48, 0x49, 0x4A, 0x4B | Sensor | No | Optional I2C sensors |
+| *fan_name* TMP117 0x48, 0x49, 0x4A, 0x4B | Sensor | Yes | Only those selected with `has_tmp117_…` |
 | *fan_name* RSSI | Sensor | No | Wi-Fi signal in dBm |
 | *fan_name* WiFi | Sensor | No | Wi-Fi signal as a percentage |
 
@@ -80,6 +83,32 @@ To use a disabled entity, open the device in Home Assistant, select the entity a
 - **Normal** cancels the other modes.
 - **Eco** runs the fan at its most efficient level, usually between speeds 1 and 2.
 - **Sleep** lowers the speed by one step every 30 minutes until it reaches speed 1. Choose the starting speed first.
+
+## Optional hardware
+
+The light and the TMP117 temperature sensors are off by default. Under `substitutions:` in your device file, set what is connected to `"true"`:
+
+| Setting | Default | Set to `"true"` if |
+|---|---|---|
+| `has_light` | `"false"` | The fan has a light |
+| `has_tmp117_48` | `"false"` | A TMP117 is connected at address 0x48 |
+| `has_tmp117_49` | `"false"` | A TMP117 is connected at address 0x49 |
+| `has_tmp117_4a` | `"false"` | A TMP117 is connected at address 0x4A |
+| `has_tmp117_4b` | `"false"` | A TMP117 is connected at address 0x4B |
+
+For example, a fan with a light and one sensor:
+
+```yaml
+substitutions:
+  fan_name: Patio Fan
+  fan_model: "SKY1404"
+  has_light: "true"
+  has_tmp117_48: "true"
+```
+
+Any value other than `true` means not connected. Not sure of a sensor's address? The ESPHome log lists the I2C devices it finds when the module starts.
+
+**Upgrading:** earlier versions always loaded the light and all four sensors. If you use them, add the settings above before you next build.
 
 ## Settings
 
@@ -131,32 +160,15 @@ The estimate does not allow for Eco or Sleep mode. The light estimate is the bri
 
 ## Light
 
-The light entity is disabled by default because not every fan has a light. The original project describes its light support as untested and incomplete.
+The original project describes its light support as untested and incomplete, so check that it works with your fan. Colour temperature is not supported.
 
-The package uses `restore_mode: ALWAYS_ON`, so **the light is told to turn on whenever the module restarts**, including after a power cut or an update. To change that and enable the light by default, add this to your device file:
+After an update or a restart, the light returns to its last known state. After a power cut it starts off, because the module does not keep the state without power. To change that, add this to your device file with the [restore mode](https://esphome.io/components/light/) you want:
 
 ```yaml
 light:
   - id: !extend skyfandc_light
-    restore_mode: RESTORE_DEFAULT_OFF
-    disabled_by_default: false
+    restore_mode: ALWAYS_OFF
 ```
-
-Colour temperature is not supported.
-
-## TMP117 sensors
-
-The package sets up four TMP117 temperature sensors, one for each possible I2C address. Sensors that are not connected are reported as failed in the ESPHome log. This is harmless. To leave them out, add this to your device file:
-
-```yaml
-sensor:
-  - id: !remove skyfandc_tmp117_48
-  - id: !remove skyfandc_tmp117_49
-  - id: !remove skyfandc_tmp117_4a
-  - id: !remove skyfandc_tmp117_4b
-```
-
-Leave out the line for any sensor you do have connected.
 
 ## Troubleshooting
 
@@ -164,6 +176,7 @@ Leave out the line for any sensor you do have connected.
 |---|---|
 | The fan does not respond | `logger:` must have `baud_rate: 0`, or log messages are sent to the fan on the same serial port |
 | No log over USB | This is expected with `baud_rate: 0`. View the log over Wi-Fi |
+| No light entity | Set `has_light: "true"`, then build and install again |
 | Fan power is always 0 W | `fan_model` must match the table above, and `speed_count` must be 5 |
 | Changes to this package do not appear | ESPHome keeps a copy of the package for a day. Set a shorter [`refresh`](https://esphome.io/components/packages/) |
 
@@ -171,12 +184,13 @@ Leave out the line for any sensor you do have connected.
 
 | Path | Contents |
 |---|---|
-| `skyfandc.yaml` | The package to include. Loads everything below |
-| `defaults.yaml` | Default settings |
+| `skyfandc.yaml` | The package to include. Loads the files below and holds the `has_…` settings |
+| `defaults.yaml` | Defaults for all other settings |
 | `packages/tuya_fan.yaml` | Serial link to the fan, I2C, and the fan entity |
 | `packages/mode_select.yaml`, `timer_select.yaml` | Mode and timer |
 | `packages/tuya_light.yaml` | Light |
 | `packages/sensor_*.yaml` | Power, temperature and Wi-Fi sensors |
+| `packages/optional/` | Parts loaded only when selected |
 
 ## Credits
 

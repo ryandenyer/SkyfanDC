@@ -12,6 +12,5 @@ light:
     min_value: 0
     max_value: 5
 
-    restore_mode: ALWAYS_ON
-
-    disabled_by_default: true
+    # Last state after a restart; off after a power cut
+    restore_mode: RESTORE_DEFAULT_OFF
