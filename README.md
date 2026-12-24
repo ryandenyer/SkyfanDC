@@ -38,7 +38,8 @@ Each fan needs only a short configuration file. Everything else is pulled from t
    wifi:
      ssid: !secret wifi_ssid
      password: !secret wifi_password
-     ap:
+     ap:  # fallback hotspot, used if the fan cannot reach your Wi-Fi
+       password: !secret fallback_ap_password
 
    api:
      encryption:
@@ -46,11 +47,21 @@ Each fan needs only a short configuration file. Everything else is pulled from t
 
    ota:
      - platform: esphome
+       encryption:  # only accept encrypted updates; uses the API key
 
    captive_portal:
    ```
 
-2. Add `wifi_ssid`, `wifi_password` and `api_key` to your ESPHome secrets.
+2. Add these to `secrets.yaml` in your ESPHome folder, with your own values. Do not use the placeholders as they are:
+
+   ```text
+   wifi_ssid: "YOUR_WIFI_NAME"
+   wifi_password: "YOUR_WIFI_PASSWORD"
+   api_key: "YOUR_API_KEY"
+   fallback_ap_password: "CHOOSE_A_DIFFERENT_PASSWORD"
+   ```
+
+   `api_key` is a 32-byte key in base64. You can generate one on the [ESPHome API page](https://esphome.io/components/api/). Use a hotspot password of at least 8 characters that is not your Wi-Fi password, and keep `secrets.yaml` out of any public repository.
 3. Flash the module while it is out of the fan. Later updates can go over Wi-Fi.
 4. With the power off, fit the module to the fan, then turn the power back on.
 5. Add the device in Home Assistant.
