@@ -10,6 +10,8 @@ Each fan needs only a short configuration file. Everything else is pulled from t
 - An Egglec SkyFanDC module **version 2** (the one with the small JST SH connector). Version 1 uses GPIO4 for its temperature sensor, which clashes with this package's I2C pins, so the package does not support it as it is
 - ESPHome. The example below was built successfully with ESPHome 2026.12.2
 
+**Tested on:** SKY1203 fans without a light, running ESPHome 2026.12.2. The light and TMP117 options build without errors but have not been tested on hardware.
+
 > **Safety:** switch the fan off at the breaker before you open it or touch the module. Assume that the low-voltage side may not be isolated from the mains. Never connect the module to a computer while it is plugged into the fan.
 
 ## Installation
