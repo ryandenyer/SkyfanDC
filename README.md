@@ -1,288 +1,189 @@
-# SkyFanDC ESPHome Package
+# SkyFan DC for ESPHome
 
-ESPHome package for Ventair SkyFan DC ceiling fans using the Egglec SkyFanDC ESP8266 replacement module.
+An [ESPHome](https://esphome.io) package that connects Ventair SkyFan DC ceiling fans to Home Assistant over Wi-Fi. It runs on the Egglec SkyFanDC ESP8266 module, which replaces the fan's original Tuya module.
 
-This repository is based on the original work by **James Eggleston (@jeggleston1981)** and extends the project with reusable ESPHome packages, simplified device configuration, configurable datapoints, fan model support, diagnostic sensors, and GitHub package distribution.
+Each fan needs only a short configuration file. Everything else is pulled from this repository when you build.
 
-## Credits
+## What you need
 
-Original project:
+- A Ventair SkyFan DC fan
+- An Egglec SkyFanDC module **version 2** (the one with the small JST SH connector). Version 1 uses GPIO4 for its temperature sensor, which clashes with this package's I2C pins, so the package does not support it as it is
+- ESPHome. The example below was built successfully with ESPHome 2026.12.2
 
-- James Eggleston
-- https://github.com/jeggleston1981/skyfandc
-- https://www.egglec.com.au
-
-This repository builds upon the original project while modernising the ESPHome configuration and packaging structure.
-
-## Features
-
-- Native Tuya fan integration
-- Fan speed control
-- Fan direction control
-- Fan mode selection
-  - Normal
-  - Eco
-  - Sleep
-- Fan timer selection
-  - Off
-  - 1-12 Hours
-- Tuya light support
-- Estimated fan power monitoring
-- Estimated light power monitoring
-- Optional NTC temperature sensor
-- Optional TMP117 temperature sensors
-- Wi-Fi RSSI diagnostics
-- GitHub-hosted ESPHome package
-- Minimal per-device configuration
+> **Safety:** switch the fan off at the breaker before you open it or touch the module. Assume that the low-voltage side may not be isolated from the mains. Never connect the module to a computer while it is plugged into the fan.
 
 ## Installation
 
-Create a new ESPHome device and use the following configuration:
+1. Create a device in ESPHome with this configuration:
+
+   ```yaml
+   substitutions:
+     fan_name: SkyFan DC
+     fan_model: "SKY1203"  # change to your fan model
+
+   packages:
+     skyfandc: github://ryandenyer/SkyfanDC/skyfandc.yaml@main
+
+   esphome:
+     name: skyfandc
+     friendly_name: SkyFan DC
+
+   esp8266:
+     board: d1_mini
+
+   logger:
+     baud_rate: 0  # required: the serial port is used to talk to the fan
+
+   wifi:
+     ssid: !secret wifi_ssid
+     password: !secret wifi_password
+     ap:
+
+   api:
+     encryption:
+       key: !secret api_key
+
+   ota:
+     - platform: esphome
+
+   captive_portal:
+   ```
+
+2. Add `wifi_ssid`, `wifi_password` and `api_key` to your ESPHome secrets.
+3. Flash the module while it is out of the fan. Later updates can go over Wi-Fi.
+4. With the power off, fit the module to the fan, then turn the power back on.
+5. Add the device in Home Assistant.
+
+For more than one fan, use a separate file for each, with a different `name`, `friendly_name` and `fan_name`.
+
+## Entities
+
+Names start with `fan_name`, except the two light entities, which start with `light_name`.
+
+| Entity | Type | Enabled by default | Notes |
+|---|---|---|---|
+| *fan_name* | Fan | Yes | On/off, 5 speeds, direction |
+| *fan_name* Mode | Select | Yes | Normal, Eco, Sleep |
+| *fan_name* Timer | Select | Yes | Off, or 1 to 12 hours |
+| *light_name* | Light | No | On/off and brightness. See [Light](#light) |
+| *fan_name* Power | Sensor | No | Estimate, in watts |
+| *light_name* Power | Sensor | No | Estimate, in watts |
+| *fan_name* Temperature | Sensor | No | NTC sensor on the module, updated every 30 s |
+| *fan_name* TMP117 0x48, 0x49, 0x4A, 0x4B | Sensor | No | Optional I2C sensors |
+| *fan_name* RSSI | Sensor | No | Wi-Fi signal in dBm |
+| *fan_name* WiFi | Sensor | No | Wi-Fi signal as a percentage |
+
+To use a disabled entity, open the device in Home Assistant, select the entity and enable it.
+
+**Modes**, as described by the original project:
+
+- **Normal** cancels the other modes.
+- **Eco** runs the fan at its most efficient level, usually between speeds 1 and 2.
+- **Sleep** lowers the speed by one step every 30 minutes until it reaches speed 1. Choose the starting speed first.
+
+## Settings
+
+Override any of these under `substitutions:` in your device file.
+
+| Setting | Default | Purpose |
+|---|---|---|
+| `fan_name` | `SkyFan DC` | Start of the entity names |
+| `light_name` | `${fan_name} Light` | Name of the light entities |
+| `fan_model` | `"SKY1203"` | Power table for the fan power estimate |
+| `speed_count` | `"5"` | Number of fan speeds |
+| `light_max_power` | `"20"` | Light power at full brightness, in watts |
+| `ntc_vcc_pin` | `"14"` | Pin that powers the NTC sensor |
+| `ntc_adc_pin` | `"17"` | Analogue input for the NTC sensor (A0) |
+| `i2c_sda_pin` | `"GPIO4"` | I2C data |
+| `i2c_scl_pin` | `"GPIO5"` | I2C clock |
+| `tmp117_update_interval` | `"60s"` | How often to read the TMP117 sensors |
+
+### Tuya datapoints
+
+Change these only if your fan controller uses different numbers.
+
+| Setting | Default | Function |
+|---|---|---|
+| `dp_power` | `"1"` | Fan on/off |
+| `dp_mode` | `"2"` | Mode |
+| `dp_speed` | `"3"` | Speed |
+| `dp_direction` | `"8"` | Direction |
+| `dp_light` | `"15"` | Light on/off |
+| `dp_light_dimmer` | `"16"` | Light brightness |
+| `dp_timer` | `"22"` | Timer |
+
+## Power estimates
+
+The power sensors are **estimates, not measurements**. The fan value is looked up from its speed, using figures based on the SkyFan DC datasheets:
+
+| Model | Speed 1 | Speed 2 | Speed 3 | Speed 4 | Speed 5 |
+|---|---|---|---|---|---|
+| SKY903 | 3.4 W | 5.7 W | 10.0 W | 18.0 W | 32.0 W |
+| SKY1203 | 4.0 W | 6.4 W | 12.2 W | 20.6 W | 32.5 W |
+| SKY1303 | 4.3 W | 7.1 W | 13.0 W | 23.3 W | 31.8 W |
+| SKY1503 | 4.3 W | 7.2 W | 13.2 W | 24.0 W | 44.2 W |
+| SKY1204 | 4.2 W | 7.1 W | 13.8 W | 25.0 W | 30.0 W |
+| SKY1404 | 3.9 W | 6.5 W | 12.2 W | 21.4 W | 38.0 W |
+
+`fan_model` must match a name in this table exactly, in capitals. Any other value builds without an error, but the sensor always reads 0 W. `fan_model` affects only this estimate, not how the fan is controlled.
+
+The estimate does not allow for Eco or Sleep mode. The light estimate is the brightness multiplied by `light_max_power`.
+
+## Light
+
+The light entity is disabled by default because not every fan has a light. The original project describes its light support as untested and incomplete.
+
+The package uses `restore_mode: ALWAYS_ON`, so **the light is told to turn on whenever the module restarts**, including after a power cut or an update. To change that and enable the light by default, add this to your device file:
 
 ```yaml
-substitutions:
-  fan_name: SkyFan DC
-  fan_model: "SKY1203" #change to your fan model
-
-packages:
-  skyfandc: github://ryandenyer/SkyfanDC/skyfandc.yaml@main
-
-esphome:
-  name: skyfandc
-  friendly_name: SkyFan DC
-
-esp8266:
-  board: d1_mini
-
-logger:
-  baud_rate: 0
-
-wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
-  ap:
-
-api:
-  encryption:
-    key: !secret api_key
-
-ota:
-  - platform: esphome
-
-captive_portal:
+light:
+  - id: !extend skyfandc_light
+    restore_mode: RESTORE_DEFAULT_OFF
+    disabled_by_default: false
 ```
 
-## Customization
+Colour temperature is not supported.
 
-### Fan Name
+## TMP117 sensors
 
-The `fan_name` substitution controls the names of all entities created by the package.
-
-Example:
+The package sets up four TMP117 temperature sensors, one for each possible I2C address. Sensors that are not connected are reported as failed in the ESPHome log. This is harmless. To leave them out, add this to your device file:
 
 ```yaml
-substitutions:
-  fan_name: Master Bedroom Fan
+sensor:
+  - id: !remove skyfandc_tmp117_48
+  - id: !remove skyfandc_tmp117_49
+  - id: !remove skyfandc_tmp117_4a
+  - id: !remove skyfandc_tmp117_4b
 ```
 
-This will create entities such as:
+Leave out the line for any sensor you do have connected.
 
-```text
-Master Bedroom Fan
-Master Bedroom Fan Light
-Master Bedroom Fan Mode
-Master Bedroom Fan Timer
-Master Bedroom Fan Power
-Master Bedroom Fan RSSI
-```
+## Troubleshooting
 
-### Fan Model
+| Problem | Check |
+|---|---|
+| The fan does not respond | `logger:` must have `baud_rate: 0`, or log messages are sent to the fan on the same serial port |
+| No log over USB | This is expected with `baud_rate: 0`. View the log over Wi-Fi |
+| Fan power is always 0 W | `fan_model` must match the table above, and `speed_count` must be 5 |
+| Changes to this package do not appear | ESPHome keeps a copy of the package for a day. Set a shorter [`refresh`](https://esphome.io/components/packages/) |
 
-The `fan_model` substitution selects the power curve used for estimated fan power monitoring.
+## Files
 
-Example:
+| Path | Contents |
+|---|---|
+| `skyfandc.yaml` | The package to include. Loads everything below |
+| `defaults.yaml` | Default settings |
+| `packages/tuya_fan.yaml` | Serial link to the fan, I2C, and the fan entity |
+| `packages/mode_select.yaml`, `timer_select.yaml` | Mode and timer |
+| `packages/tuya_light.yaml` | Light |
+| `packages/sensor_*.yaml` | Power, temperature and Wi-Fi sensors |
 
-```yaml
-substitutions:
-  fan_model: "SKY1503"
-```
+## Credits
 
-Supported models:
+Based on [skyfandc](https://github.com/jeggleston1981/skyfandc) by James Eggleston ([@jeggleston1981](https://github.com/jeggleston1981)). The module is sold at [egglec.com.au](https://www.egglec.com.au). This version reorganises the configuration into a package that can be included from GitHub, with configurable names, datapoints and fan models.
 
-```text
-SKY903
-SKY1203
-SKY1303
-SKY1503
-SKY1204
-SKY1404
-```
-
-### Datapoints
-
-Most installations use the default datapoints and require no changes.
-
-Override them only if your controller uses different values:
-
-```yaml
-substitutions:
-  dp_power: "1"
-  dp_speed: "3"
-  dp_direction: "8"
-
-  dp_mode: "2"
-  dp_timer: "22"
-
-  dp_light: "15"
-  dp_light_dimmer: "16"
-```
-
-### Optional Settings
-
-Additional package settings can also be overridden:
-
-```yaml
-substitutions:
-  light_max_power: "20"
-
-  ntc_vcc_pin: "14"
-  ntc_adc_pin: "17"
-
-  i2c_sda_pin: "GPIO4"
-  i2c_scl_pin: "GPIO5"
-
-  tmp117_update_interval: "60s"
-```
-
-### Example
-
-```yaml
-substitutions:
-  fan_name: Outdoor Fan
-  fan_model: "SKY1404"
-
-packages:
-  skyfandc: github://ryandenyer/SkyfanDC/skyfandc.yaml@main
-```
-
-## Available Entities
-
-### Fan
-
-- Fan
-- Speed control
-- Direction control
-
-### Selects
-
-- Mode
-- Timer
-
-### Light
-
-- On/Off
-- Brightness
-
-### Optional Sensors
-
-Disabled by default in Home Assistant:
-
-- Fan Power
-- Light Power
-- NTC Temperature
-- TMP117 Temperatures
-- Wi-Fi RSSI
-
-## Default Datapoints
-
-```text
-DP1   Fan Power
-DP2   Fan Mode
-DP3   Fan Speed
-DP8   Fan Direction
-DP15  Light Power
-DP16  Light Brightness
-DP22  Timer
-```
-
-Override any datapoint in your device configuration:
-
-```yaml
-substitutions:
-  dp_power: "1"
-  dp_speed: "3"
-  dp_direction: "8"
-
-  dp_mode: "2"
-  dp_timer: "22"
-
-  dp_light: "15"
-  dp_light_dimmer: "16"
-```
-
-## Defaults
-
-```yaml
-fan_model: "SKY1203"
-
-speed_count: "5"
-
-dp_power: "1"
-dp_speed: "3"
-dp_direction: "8"
-
-dp_mode: "2"
-dp_timer: "22"
-
-dp_light: "15"
-dp_light_dimmer: "16"
-
-light_max_power: "20"
-
-ntc_vcc_pin: "14"
-ntc_adc_pin: "17"
-
-i2c_sda_pin: "GPIO4"
-i2c_scl_pin: "GPIO5"
-
-tmp117_update_interval: "60s"
-```
-
-## Home Assistant
-
-After configuration and provisioning, Home Assistant will automatically discover:
-
-- Fan
-- Light
-- Mode Select
-- Timer Select
-
-Additional sensors are included but disabled by default to minimise entity clutter.
-
-## Home Assistant Entity Categories
-
-### Primary Entities
-
-- Fan
-- Light
-- Mode
-- Timer
-
-### Diagnostic Entities
-
-Disabled by default:
-
-- Wi-Fi RSSI
-- TMP117 Sensors
-- Temperature Monitoring
-- Estimated Power Sensors
-
-## Disclaimer
-
-This project is not affiliated with Ventair, Tuya, or Egglec.
-
-This repository is a community-maintained ESPHome package derived from the original SkyFanDC project by James Eggleston.
+This is a community project. It is not affiliated with Ventair, Tuya or Egglec.
 
 ## License
 
-Please refer to the original project for licensing information and attribution requirements.
+Neither this repository nor the original project includes a licence file. For reuse beyond personal use, ask the authors.
